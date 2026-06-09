@@ -9,7 +9,9 @@ import com.cm.vo.OrderStatisticsVO;
 import com.cm.vo.OrderSubmitVO;
 import com.cm.vo.OrderVO;
 
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 public interface OrderService {
     OrderSubmitVO submitOrder(OrdersSubmitDTO ordersSubmitDTO);
@@ -35,4 +37,6 @@ public interface OrderService {
     void delivery(Long id);
 
     void reminder(Long id);
+
+    List<Map<String, Object>> getAggregatedSalesByDate(LocalDate date);
 }

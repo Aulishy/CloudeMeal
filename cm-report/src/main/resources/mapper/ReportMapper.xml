@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.cm.report.mapper.ReportMapper">
+
+    <select id="getTurnoverList" resultType="java.lang.Double">
+        select IFNULL(sum(amount), 0) from orders
+        <where>
+            <if test="arg0 != null">
+                and order_time &gt;= #{arg0}
+            </if>
+            <if test="arg1 != null">
+                and order_time &lt;= #{arg1}
+            </if>
+            and status = 5
+        </where>
+    </select>
+    <select id="getOrderCountBatch" resultType="java.util.HashMap">
+        select
+        DATE(order_time) as date,
+        count(*) as count
+        from orders
+        <where>
+            <if test="arg0 != null">
+                and order_time &gt;= #{arg0}
+            </if>
+            <if test="arg1 != null">
+                and order_time &lt;= #{arg1}
+            </if>
+        </where>
+        group by DATE(order_time)
+        order by date
+    </select>
+
+    <select id="getValidOrderCountBatch" resultType="java.util.HashMap">
+        select
+        DATE(order_time) as date,
+        count(*) as count
+        from orders
+        <where>
+            <if test="arg0 != null">
+                and order_time &gt;= #{arg0}
+            </if>
+            <if test="arg1 != null">
+                and order_time &lt;= #{arg1}
+            </if>
+            and status in (4, 5)
+        </where>
+        group by DATE(order_time)
+        order by date
+    </select>
+
+    <select id="getSalesTop10" resultType="java.util.HashMap">
+        select
+        od.name,
+        sum(od.number) as number
+        from order_detail od
+        inner join orders o on od.order_id = o.id
+        <where>
+            <if test="arg0 != null">
+                and o.order_time &gt;= #{arg0}
+            </if>
+            <if test="arg1 != null">
+                and o.order_time &lt;= #{arg1}
+            </if>
+            and o.status = 5
+        </where>
+        group by od.name
+        order by number desc
+        limit 10
+    </select>
+    <select id="getNewUserBatch" resultType="java.util.HashMap">
+        select
+        DATE(create_time) as date,
+        count(*) as count
+        from user
+        <where>
+            <if test="arg0 != null">
+                and create_time &gt;= #{arg0}
+            </if>
+            <if test="arg1 != null">
+                and create_time &lt;= #{arg1}
+            </if>
+        </where>
+        group by DATE(create_time)
+        order by date
+    </select>
+    <select id="getUserTotalBatch" resultType="java.util.HashMap">
+        select
+            DATE(create_time) as date,
+            count(*) as count
+        from user
+        where create_time &lt;= #{arg1}
+        group by DATE(create_time)
+        order by date
+    </select>
+</mapper>

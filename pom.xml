@@ -23,6 +23,7 @@
         <module>cm-employee</module>
         <module>cm-commodity</module>
         <module>cm-user</module>
+        <module>cm-report</module>
     </modules>
 
     <properties>

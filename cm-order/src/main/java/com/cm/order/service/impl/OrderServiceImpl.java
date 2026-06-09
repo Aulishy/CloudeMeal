@@ -255,15 +255,19 @@ public class OrderServiceImpl implements OrderService {
     }
 
     public void complete(Long id){
+        log.info("开始处理订单完成逻辑");
         orderMapper.updateState(id, Orders.COMPLETED);
         
         // 发送订单完成消息到 RabbitMQ，供报表微服务异步处理销量等统计业务
         List<OrderDetail> orderDetailList = orderDetailMapper.getById(id);
         if (orderDetailList != null && !orderDetailList.isEmpty()) {
             List<Map<String, Object>> detailsForMessage = orderDetailList.stream().map(detail -> {
+                log.info("封装订单完成消息");
                 Map<String, Object> map = new HashMap<>();
                 map.put("name", detail.getName());
                 map.put("number", detail.getNumber());
+                // 【新增这一行】把订单 ID 也塞到消息里发给报表微服务
+                map.put("orderId", detail.getOrderId());
                 return map;
             }).collect(Collectors.toList());
             
@@ -299,6 +303,8 @@ public class OrderServiceImpl implements OrderService {
                     Map<String, Object> map = new HashMap<>();
                     map.put("name", detail.getName());
                     map.put("number", detail.getNumber());
+                    // 【新增这一行】把订单 ID 也塞到取消消息里发给报表微服务
+                    map.put("orderId", detail.getOrderId());
                     return map;
                 }).collect(Collectors.toList());
                 
@@ -338,5 +344,11 @@ public class OrderServiceImpl implements OrderService {
         map.put("orderId",id);
         map.put("content","订单号："+ordersDB.getNumber());
         webSocketServer.sendToAllClient(JSON.toJSONString(map));
+    }
+
+
+    @Override
+    public List<Map<String, Object>> getAggregatedSalesByDate(LocalDate date) {
+        return orderMapper.getAggregatedSalesByDate(date);
     }
 }

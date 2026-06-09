@@ -87,4 +87,15 @@
         order by number desc
         limit 10
     </select>
+    <select id="getAggregatedSalesByDate" resultType="java.util.Map">
+        SELECT
+            od.name AS name,
+            SUM(od.number) AS number
+        FROM order_detail od
+                 JOIN orders o ON od.order_id = o.id
+        WHERE o.status = 5
+          AND DATE(o.order_time) = #{date}
+        GROUP BY od.name
+    </select>
+
 </mapper>
