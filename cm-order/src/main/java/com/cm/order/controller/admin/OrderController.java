@@ -4,8 +4,10 @@ import com.cm.dto.OrdersCancelDTO;
 import com.cm.dto.OrdersConfirmDTO;
 import com.cm.dto.OrdersPageQueryDTO;
 import com.cm.dto.OrdersRejectionDTO;
+import com.cm.entity.OrderOutboxMessage;
 import com.cm.result.PageResult;
 import com.cm.result.Result;
+import com.cm.order.service.OrderOutboxService;
 import com.cm.order.service.OrderService;
 import com.cm.vo.OrderStatisticsVO;
 import com.cm.vo.OrderVO;
@@ -15,6 +17,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController("adminOrderController")
 @RequestMapping("/admin/order")
 @Api(tags = "管理端订单管理接口")
@@ -22,6 +26,9 @@ import org.springframework.web.bind.annotation.*;
 public class OrderController {
     @Autowired
     private OrderService orderService;
+
+    @Autowired
+    private OrderOutboxService orderOutboxService;
     @GetMapping("/detail/{id}")
     @ApiOperation("根据id查看订单详情")
     public Result<OrderVO> getById(@PathVariable Long id){
@@ -74,6 +81,20 @@ public class OrderController {
     @ApiOperation("派送订单")
     public Result delivery(@PathVariable Long id){
         orderService.delivery(id);
+        return Result.success();
+    }
+
+    @GetMapping("/outbox/status/{status}")
+    @ApiOperation("查询订单消息状态列表")
+    public Result<List<OrderOutboxMessage>> listOutboxMessages(@PathVariable Integer status,
+                                                               @RequestParam(required = false) Integer limit) {
+        return Result.success(orderOutboxService.listMessagesByStatus(status, limit));
+    }
+
+    @PutMapping("/outbox/retry/{id}")
+    @ApiOperation("手动重试订单消息")
+    public Result retryOutboxMessage(@PathVariable Long id) {
+        orderOutboxService.retryMessage(id);
         return Result.success();
     }
 }

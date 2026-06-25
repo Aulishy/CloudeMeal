@@ -6,4 +6,6 @@ import com.cm.vo.UserLoginVO;
 
 public interface UserService {
     User wxLogin(UserLoginDTO userLoginDTO);
+
+    String getUserNameById(Long id);
 }

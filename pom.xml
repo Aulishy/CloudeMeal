@@ -24,6 +24,7 @@
         <module>cm-commodity</module>
         <module>cm-user</module>
         <module>cm-report</module>
+        <module>cm-order</module>
     </modules>
 
     <properties>

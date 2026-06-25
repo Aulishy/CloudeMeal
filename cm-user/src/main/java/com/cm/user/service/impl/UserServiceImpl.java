@@ -128,4 +128,8 @@ public class UserServiceImpl implements UserService {
             return null;
         }
     }
+
+    public String getUserNameById(Long id){
+        return userMapper.getUserName(id);
+    }
 }

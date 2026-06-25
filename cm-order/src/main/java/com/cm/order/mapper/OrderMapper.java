@@ -7,6 +7,7 @@ import com.cm.entity.Orders;
 import com.cm.vo.OrderStatisticsVO;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 import org.springframework.core.annotation.Order;
@@ -26,20 +27,24 @@ public interface OrderMapper {
     @Select("select * from orders where id=#{id}")
     Orders getById(Long id);
 
-    @Update("update orders set status=#{status} ,cancel_time=#{cancelTime} where id=#{id}")
-    void update(Orders orders1);
+    @Update("update orders set status=#{targetStatus} where id=#{id} and status=#{currentStatus}")
+    int updateStatusIfCurrent(@Param("id") Long id, @Param("targetStatus") Integer targetStatus,
+                              @Param("currentStatus") Integer currentStatus);
 
-    @Update("update orders set status=#{status} where id=#{id}")
-    void updateState(Long id, Integer status);
+    @Update("update orders set status=6,cancel_time=#{cancelTime},cancel_reason=#{cancelReason} " +
+            "where id=#{id} and status=#{currentStatus}")
+    int cancelIfCurrentStatus(@Param("id") Long id, @Param("currentStatus") Integer currentStatus,
+                              @Param("cancelReason") String cancelReason,
+                              @Param("cancelTime") LocalDateTime cancelTime);
 
-    @Update("update orders set cancel_reason=#{cancelReason},cancel_time=#{cancelTime} where id=#{id}")
-    void reject(Long id, String rejectionReason, LocalDateTime cancelTime);
+    @Update("update orders set status=6,rejection_reason=#{rejectionReason},cancel_time=#{cancelTime} " +
+            "where id=#{id} and status=#{currentStatus}")
+    int rejectIfCurrentStatus(@Param("id") Long id, @Param("currentStatus") Integer currentStatus,
+                              @Param("rejectionReason") String rejectionReason,
+                              @Param("cancelTime") LocalDateTime cancelTime);
 
     @Select("select count(id) from orders where status=#{status}")
     Integer countByStatus(Integer status);
-
-    @Update("update orders set status=6,cancel_time=#{cancelTime},cancel_reason=#{cancelReason} where id=#{id}")
-    void cancel(LocalDateTime cancelTime, Long id, String cancelReason);
 
     @Select("select * from orders where status=#{status} and order_time<#{orderTime}")
     List<Orders> getByStatusAndOrderTimeGT(Integer status, LocalDateTime orderTime);

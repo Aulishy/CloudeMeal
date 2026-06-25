@@ -6,6 +6,7 @@ import com.cm.result.Result;
 import com.cm.user.service.AddressBookService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
@@ -13,6 +14,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/user/addressBook")
 @Api(tags = "C端地址簿接口")
+@Slf4j
 public class AddressBookController {
 
     @Autowired
@@ -48,7 +50,9 @@ public class AddressBookController {
     @GetMapping("/{id}")
     @ApiOperation("根据id查询地址")
     public Result<AddressBook> getById(@PathVariable Long id) {
+        log.info("根据id查询地址, id={}", id);
         AddressBook addressBook = addressBookService.getById(id);
+        log.info("查询结果, id={}, addressBook={}", id, addressBook);
         return Result.success(addressBook);
     }
 
