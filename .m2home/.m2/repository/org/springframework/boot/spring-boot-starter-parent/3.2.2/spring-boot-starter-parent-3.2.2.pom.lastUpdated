@@ -1,0 +1,4 @@
+#NOTE: This is a Maven Resolver internal implementation file, its format can be changed without prior notice.
+#Wed Jun 24 18:41:47 CST 2026
+@default-central-https\://repo.maven.apache.org/maven2/.lastUpdated=1782297707656
+https\://repo.maven.apache.org/maven2/.error=Could not transfer artifact org.springframework.boot\:spring-boot-starter-parent\:pom\:3.2.2 from/to central (https\://repo.maven.apache.org/maven2)\: D\:\\op\\springai\\claud-meal\\.m2home\\.m2\\repository\\org\\springframework\\boot\\spring-boot-starter-parent\\3.2.2\\spring-boot-starter-parent-3.2.2.pom.11217147031589682497.tmp.120577823177934361.tmp

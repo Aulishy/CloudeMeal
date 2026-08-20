@@ -8,6 +8,10 @@ import com.cm.dto.OrdersConfirmDTO;
 import com.cm.dto.OrdersPageQueryDTO;
 import com.cm.dto.OrdersRejectionDTO;
 import com.cm.dto.OrdersSubmitDTO;
+import com.cm.dto.StockDeductMessage;
+import com.cm.dto.StockDeductResultMessage;
+import com.cm.dto.StockDeductionDTO;
+import com.cm.dto.StockReleaseMessage;
 import com.cm.entity.AddressBook;
 import com.cm.entity.OrderDetail;
 import com.cm.entity.Orders;
@@ -71,7 +75,6 @@ public class OrderServiceImpl implements OrderService {
         Long userId = BaseContext.getCurrentId();
         String lockKey = "lock:order:submit:" + userId;
         RLock lock = redissonClient.getLock(lockKey);
-
         try {
             if (!lock.tryLock(0, 5, TimeUnit.SECONDS)) {
                 throw new OrderBusinessException("您操作太快了，请稍后再试");
@@ -90,6 +93,7 @@ public class OrderServiceImpl implements OrderService {
             if (shoppingCartList == null || shoppingCartList.isEmpty()) {
                 throw new AddressBookBusinessException(MessageConstant.SHOPPING_CART_IS_NULL);
             }
+            List<StockDeductionDTO> stockDeductionList = buildStockDeductionList(shoppingCartList);
 
             Orders orders = new Orders();
             BeanUtils.copyProperties(ordersSubmitDTO, orders);
@@ -97,7 +101,7 @@ public class OrderServiceImpl implements OrderService {
             orders.setNumber(OrderNumberUtil.generateOrderNumber());
             orders.setOrderTime(LocalDateTime.now());
             orders.setPayStatus(Orders.UN_PAID);
-            orders.setStatus(Orders.PENDING_PAYMENT);
+            orders.setStatus(Orders.STOCK_LOCKING);
             orders.setUserName(userClient.getUserNameById(userId).getData());
             orders.setPhone(addressBook.getPhone());
             orders.setAddress(addressBook.getDetail());
@@ -114,10 +118,15 @@ public class OrderServiceImpl implements OrderService {
             orderDetailMapper.insertBatch(orderDetailList);
             shoppingCartMapper.deleteByUserId(userId);
 
-            orderOutboxService.saveDelayOrderCancelMessage(
-                    RabbitMQConfig.ORDER_DELAY_EXCHANGE,
-                    RabbitMQConfig.ORDER_DELAY_ROUTING_KEY,
-                    orders.getId()
+            StockDeductMessage stockDeductMessage = StockDeductMessage.builder()
+                    .orderId(orders.getId())
+                    .userId(userId)
+                    .items(stockDeductionList)
+                    .build();
+            orderOutboxService.saveObjectMessage(
+                    RabbitMQConfig.STOCK_EXCHANGE,
+                    RabbitMQConfig.STOCK_DEDUCT_ROUTING_KEY,
+                    stockDeductMessage
             );
 
             return OrderSubmitVO.builder()
@@ -171,18 +180,22 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
+    @Transactional
     public void cancel(Long id) {
         Orders order = orderMapper.getById(id);
         ensureOrderExists(order);
 
         LocalDateTime cancelTime = LocalDateTime.now();
         int updatedRows = 0;
-        if (Orders.PENDING_PAYMENT.equals(order.getStatus())) {
+        if (Orders.STOCK_LOCKING.equals(order.getStatus())) {
+            updatedRows = orderMapper.cancelIfCurrentStatus(id, Orders.STOCK_LOCKING, "user cancelled order", cancelTime);
+        } else if (Orders.PENDING_PAYMENT.equals(order.getStatus())) {
             updatedRows = orderMapper.cancelIfCurrentStatus(id, Orders.PENDING_PAYMENT, "用户取消订单", cancelTime);
         } else if (Orders.TO_BE_CONFIRMED.equals(order.getStatus())) {
             updatedRows = orderMapper.cancelIfCurrentStatus(id, Orders.TO_BE_CONFIRMED, "用户取消订单", cancelTime);
         }
         ensureStatusUpdated(updatedRows);
+        releaseOrderStock(id);
     }
 
     @Override
@@ -210,6 +223,7 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
+    @Transactional
     public void reject(OrdersRejectionDTO rejectionDTO) {
         Orders order = orderMapper.getById(rejectionDTO.getId());
         ensureOrderExists(order);
@@ -221,9 +235,11 @@ public class OrderServiceImpl implements OrderService {
                 LocalDateTime.now()
         );
         ensureStatusUpdated(updatedRows);
+        releaseOrderStock(rejectionDTO.getId());
     }
 
     @Override
+    @Transactional
     public void complete(Long id) {
         int updatedRows = orderMapper.updateStatusIfCurrent(id, Orders.COMPLETED, Orders.DELIVERY_IN_PROGRESS);
         ensureStatusUpdated(updatedRows);
@@ -248,6 +264,7 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
+    @Transactional
     public void cancelOrder(OrdersCancelDTO ordersCancelDTO) {
         Orders ordersDB = orderMapper.getById(ordersCancelDTO.getId());
         ensureOrderExists(ordersDB);
@@ -266,6 +283,8 @@ public class OrderServiceImpl implements OrderService {
                 List<Map<String, Object>> detailsForMessage = buildOrderDetailMessage(orderDetailList);
                 orderOutboxService.saveJsonMessage("order.exchange", "order.cancelled", detailsForMessage);
             }
+        } else {
+            releaseOrderStock(ordersCancelDTO.getId());
         }
     }
 
@@ -309,6 +328,64 @@ public class OrderServiceImpl implements OrderService {
             map.put("orderId", detail.getOrderId());
             return map;
         }).collect(Collectors.toList());
+    }
+
+    private List<StockDeductionDTO> buildStockDeductionList(List<ShoppingCart> shoppingCartList) {
+        return shoppingCartList.stream()
+                .map(cart -> StockDeductionDTO.builder()
+                        .dishId(cart.getDishId())
+                        .setmealId(cart.getSetmealId())
+                        .number(cart.getNumber())
+                        .build())
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public void releaseOrderStock(Long orderId) {
+        orderOutboxService.saveObjectMessage(
+                RabbitMQConfig.STOCK_EXCHANGE,
+                RabbitMQConfig.STOCK_RELEASE_ROUTING_KEY,
+                StockReleaseMessage.builder().orderId(orderId).build()
+        );
+    }
+
+    @Override
+    @Transactional
+    public void handleStockDeductResult(StockDeductResultMessage message) {
+        if (message == null || message.getOrderId() == null) {
+            return;
+        }
+        if (Boolean.TRUE.equals(message.getSuccess())) {
+            handleStockDeductSuccess(message.getOrderId());
+            return;
+        }
+        handleStockDeductFailed(message.getOrderId(), message.getMessage());
+    }
+
+    private void handleStockDeductSuccess(Long orderId) {
+        int updatedRows = orderMapper.updateStatusIfCurrent(orderId, Orders.PENDING_PAYMENT, Orders.STOCK_LOCKING);
+        if (updatedRows > 0) {
+            orderOutboxService.saveDelayOrderCancelMessage(
+                    RabbitMQConfig.ORDER_DELAY_EXCHANGE,
+                    RabbitMQConfig.ORDER_DELAY_ROUTING_KEY,
+                    orderId
+            );
+            return;
+        }
+
+        Orders order = orderMapper.getById(orderId);
+        if (order != null && Orders.CANCELLED.equals(order.getStatus())) {
+            releaseOrderStock(orderId);
+        }
+    }
+
+    private void handleStockDeductFailed(Long orderId, String reason) {
+        orderMapper.cancelIfCurrentStatus(
+                orderId,
+                Orders.STOCK_LOCKING,
+                reason == null || reason.isEmpty() ? "stock deduction failed" : reason,
+                LocalDateTime.now()
+        );
     }
 
     private void ensureOrderExists(Orders order) {

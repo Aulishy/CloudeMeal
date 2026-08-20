@@ -3,6 +3,7 @@ package com.cm.order.listener;
 import com.cm.entity.Orders;
 import com.cm.order.config.RabbitMQConfig;
 import com.cm.order.mapper.OrderMapper;
+import com.cm.order.service.OrderService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +17,8 @@ public class OrderPayTimeoutListener {
 
     @Autowired
     private OrderMapper orderMapper;
+    @Autowired
+    private OrderService orderService;
 
     @RabbitListener(queues = RabbitMQConfig.ORDER_CANCEL_QUEUE)
     public void receiveOrderTimeoutMessage(Long orderId) {
@@ -36,6 +39,7 @@ public class OrderPayTimeoutListener {
                 LocalDateTime.now()
         );
         if (updatedRows > 0) {
+            orderService.releaseOrderStock(orderId);
             log.info("订单 {} 确认超时未支付，执行自动取消", orderId);
         }
     }

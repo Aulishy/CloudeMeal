@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.cm.order.mapper.OrderOutboxMessageMapper">
+
+    <resultMap id="orderOutboxMessageResultMap" type="com.cm.entity.OrderOutboxMessage">
+        <id property="id" column="id"/>
+        <result property="exchangeName" column="exchange_name"/>
+        <result property="routingKey" column="routing_key"/>
+        <result property="payload" column="payload"/>
+        <result property="payloadType" column="payload_type"/>
+        <result property="status" column="status"/>
+        <result property="retryCount" column="retry_count"/>
+        <result property="maxRetryCount" column="max_retry_count"/>
+        <result property="nextRetryTime" column="next_retry_time"/>
+        <result property="lastError" column="last_error"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="sentTime" column="sent_time"/>
+    </resultMap>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into order_outbox_message (
+            exchange_name,
+            routing_key,
+            payload,
+            payload_type,
+            status,
+            retry_count,
+            max_retry_count,
+            next_retry_time,
+            last_error,
+            create_time,
+            update_time,
+            sent_time
+        ) values (
+            #{exchangeName},
+            #{routingKey},
+            #{payload},
+            #{payloadType},
+            #{status},
+            #{retryCount},
+            #{maxRetryCount},
+            #{nextRetryTime},
+            #{lastError},
+            #{createTime},
+            #{updateTime},
+            #{sentTime}
+        )
+    </insert>
+
+    <select id="getById" resultMap="orderOutboxMessageResultMap">
+        select *
+        from order_outbox_message
+        where id = #{id}
+    </select>
+
+    <select id="listReadyMessages" resultMap="orderOutboxMessageResultMap">
+        select *
+        from order_outbox_message
+        where status in (0, 3)
+          and next_retry_time &lt;= #{now}
+          and retry_count &lt; max_retry_count
+        order by id asc
+        limit #{limit}
+    </select>
+
+    <select id="listByStatus" resultMap="orderOutboxMessageResultMap">
+        select *
+        from order_outbox_message
+        where status = #{status}
+        order by update_time desc, id desc
+        limit #{limit}
+    </select>
+
+    <update id="markSending">
+        update order_outbox_message
+        set status = 1,
+            update_time = #{updateTime}
+        where id = #{id}
+          and status in (0, 3)
+    </update>
+
+    <update id="markSent">
+        update order_outbox_message
+        set status = 2,
+            sent_time = #{sentTime},
+            update_time = #{updateTime},
+            last_error = null
+        where id = #{id}
+          and status = 1
+    </update>
+
+    <update id="markFailed">
+        update order_outbox_message
+        set retry_count = retry_count + 1,
+            status = case when retry_count + 1 &gt;= #{maxRetryCount} then 4 else 3 end,
+            next_retry_time = #{nextRetryTime},
+            last_error = #{lastError},
+            update_time = #{updateTime}
+        where id = #{id}
+          and status = 1
+    </update>
+
+    <update id="recoverStuckSendingMessages">
+        update order_outbox_message
+        set retry_count = retry_count + 1,
+            status = case when retry_count + 1 &gt;= #{maxRetryCount} then 4 else 3 end,
+            next_retry_time = #{nextRetryTime},
+            last_error = #{lastError},
+            update_time = #{updateTime}
+        where status = 1
+          and update_time &lt; #{thresholdTime}
+    </update>
+
+    <update id="resetToPending">
+        update order_outbox_message
+        set status = 0,
+            next_retry_time = #{nextRetryTime},
+            last_error = null,
+            update_time = #{updateTime}
+        where id = #{id}
+          and status in (3, 4)
+    </update>
+
+</mapper>

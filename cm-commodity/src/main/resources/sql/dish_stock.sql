@@ -1,0 +1,2 @@
+ALTER TABLE dish
+    ADD COLUMN stock INT NOT NULL DEFAULT 0 COMMENT 'stock';

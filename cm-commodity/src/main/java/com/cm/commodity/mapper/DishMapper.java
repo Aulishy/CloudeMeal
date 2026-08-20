@@ -8,6 +8,7 @@ import com.cm.enumeration.OperationType;
 import com.cm.vo.DishVO;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
@@ -44,4 +45,8 @@ public interface DishMapper {
     void update(Dish dish);
 
     List<Dish> getByCategoryId(Dish dish);
+
+    int deductStock(@Param("dishId") Long dishId, @Param("number") Integer number);
+
+    int releaseStock(@Param("dishId") Long dishId, @Param("number") Integer number);
 }

@@ -22,6 +22,15 @@ public class RabbitMQConfig {
     public static final String ORDER_CANCEL_QUEUE = "order.cancel.queue";
     public static final String ORDER_CANCEL_ROUTING_KEY = "order.cancel.routing.key";
 
+    public static final String STOCK_EXCHANGE = "stock.exchange";
+    public static final String STOCK_DEDUCT_QUEUE = "stock.deduct.queue";
+    public static final String STOCK_RELEASE_QUEUE = "stock.release.queue";
+    public static final String STOCK_DEDUCT_RESULT_QUEUE = "stock.deduct.result.queue";
+    public static final String STOCK_DEDUCT_ROUTING_KEY = "stock.deduct";
+    public static final String STOCK_RELEASE_ROUTING_KEY = "stock.release";
+    public static final String STOCK_DEDUCT_SUCCESS_ROUTING_KEY = "stock.deduct.success";
+    public static final String STOCK_DEDUCT_FAILED_ROUTING_KEY = "stock.deduct.failed";
+
     // 1. 正常交换机（用于接收死信）
     @Bean
     public DirectExchange orderExchange() {
@@ -60,6 +69,46 @@ public class RabbitMQConfig {
     @Bean
     public Binding orderDelayBinding() {
         return BindingBuilder.bind(orderDelayQueue()).to(orderDelayExchange()).with(ORDER_DELAY_ROUTING_KEY);
+    }
+
+    @Bean
+    public DirectExchange stockExchange() {
+        return new DirectExchange(STOCK_EXCHANGE);
+    }
+
+    @Bean
+    public Queue stockDeductQueue() {
+        return QueueBuilder.durable(STOCK_DEDUCT_QUEUE).build();
+    }
+
+    @Bean
+    public Queue stockReleaseQueue() {
+        return QueueBuilder.durable(STOCK_RELEASE_QUEUE).build();
+    }
+
+    @Bean
+    public Queue stockDeductResultQueue() {
+        return QueueBuilder.durable(STOCK_DEDUCT_RESULT_QUEUE).build();
+    }
+
+    @Bean
+    public Binding stockDeductBinding() {
+        return BindingBuilder.bind(stockDeductQueue()).to(stockExchange()).with(STOCK_DEDUCT_ROUTING_KEY);
+    }
+
+    @Bean
+    public Binding stockReleaseBinding() {
+        return BindingBuilder.bind(stockReleaseQueue()).to(stockExchange()).with(STOCK_RELEASE_ROUTING_KEY);
+    }
+
+    @Bean
+    public Binding stockDeductSuccessBinding() {
+        return BindingBuilder.bind(stockDeductResultQueue()).to(stockExchange()).with(STOCK_DEDUCT_SUCCESS_ROUTING_KEY);
+    }
+
+    @Bean
+    public Binding stockDeductFailedBinding() {
+        return BindingBuilder.bind(stockDeductResultQueue()).to(stockExchange()).with(STOCK_DEDUCT_FAILED_ROUTING_KEY);
     }
 
     @Bean

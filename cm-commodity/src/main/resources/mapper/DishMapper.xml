@@ -3,8 +3,8 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
 <mapper namespace="com.cm.commodity.mapper.DishMapper">
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        insert into dish(name,category_id,price,image,description,status,create_time,update_time,create_user,update_user)
-        values(#{name},#{categoryId},#{price},#{image},#{description},#{status},#{createTime},#{updateTime},#{createUser},#{updateUser})
+        insert into dish(name,category_id,price,image,description,status,stock,create_time,update_time,create_user,update_user)
+        values(#{name},#{categoryId},#{price},#{image},#{description},#{status},ifnull(#{stock}, 0),#{createTime},#{updateTime},#{createUser},#{updateUser})
     </insert>
 
     <select id="pageQuery" resultType="com.cm.vo.DishVO">
@@ -55,6 +55,9 @@
             <if test="status != null">
                 status = #{status},
             </if>
+            <if test="stock != null">
+                stock = #{stock},
+            </if>
             <if test="updateTime != null">
                 update_time = #{updateTime},
             </if>
@@ -81,6 +84,20 @@
     </where>
         order by update_time desc
     </select>
+
+    <update id="deductStock">
+        update dish
+        set stock = stock - #{number}
+        where id = #{dishId}
+          and status = 1
+          and stock &gt;= #{number}
+    </update>
+
+    <update id="releaseStock">
+        update dish
+        set stock = stock + #{number}
+        where id = #{dishId}
+    </update>
 
 
 </mapper>

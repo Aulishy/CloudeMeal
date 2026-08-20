@@ -38,5 +38,9 @@ public interface OrderService {
 
     void reminder(Long id);
 
+    void releaseOrderStock(Long orderId);
+
+    void handleStockDeductResult(StockDeductResultMessage message);
+
     List<Map<String, Object>> getAggregatedSalesByDate(LocalDate date);
 }
